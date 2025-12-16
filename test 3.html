@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hụ đẹp trai - Quản lý thu tiền</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        .modal { transition: opacity 0.3s ease; }
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f1f1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #c0c0c0; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #a0a0a0; }
+        .input-focus:focus { box-shadow: 0 0 0 3px rgba(147, 51, 234, 0.2); border-color: #9333ea; }
+        
+        .role-assistant .admin-only { display: none !important; }
+        .role-admin .assistant-hide { display: none !important; }
+        
+        /* Chỉnh nút xóa dấu X cho đẹp hơn */
+        .btn-delete { 
+            display: flex; 
+            align-items: center; 
+            justify-content: center;
+            width: 28px; 
+            height: 28px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        .btn-delete:hover {
+            background-color: #fee2e2; /* red-100 */
+            color: #ef4444; /* red-500 */
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-pink-50 to-purple-100 min-h-screen p-4">
+
+    <div class="max-w-4xl mx-auto">
+        <div class="bg-white rounded-lg shadow-xl p-6 mb-6">
+            <h1 class="text-3xl font-bold text-purple-600 mb-2 text-center">
+                📚 Hụ đẹp trai
+            </h1>
+            <p className="text-gray-600 text-center mb-6">Hệ thống thu tiền nội bộ</p>
+
+            <div class="bg-purple-50 rounded-xl border-2 border-dashed border-purple-200 p-6 mb-6 text-center relative group">
+                <p class="text-sm font-bold text-purple-800 uppercase mb-3 flex items-center justify-center gap-2">
+                    <i data-lucide="qr-code" class="w-5 h-5"></i> Quét mã để chuyển tiền
+                </p>
+                <div class="bg-white p-2 inline-block rounded-lg shadow-sm">
+                    <img id="mainQrDisplay" src="" alt="QR Code" class="w-48 h-48 object-contain cursor-pointer" onclick="viewImage(this.src)">
+                </div>
+            </div>
+
+            <div class="flex justify-end mb-6">
+                <button id="btnLoginBtn" onclick="toggleModal('loginModal', true)" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition text-sm flex items-center gap-2 shadow-md">
+                    <i data-lucide="lock" class="w-4 h-4"></i> Đăng nhập Nội bộ
+                </button>
+                <button id="btnDashboardBtn" onclick="toggleModal('adminModal', true)" class="hidden px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition flex items-center gap-2 shadow-md">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard 
+                    <span id="roleBadge" class="bg-white text-green-700 text-xs px-2 py-0.5 rounded font-bold ml-1">...</span>
+                    <span id="pendingCountBadge" class="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full hidden shadow-sm">0</span>
+                </button>
+            </div>
+
+            <form id="paymentForm" class="space-y-5">
+                <div class="relative">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Chọn sinh viên *</label>
+                    <div class="relative">
+                        <input type="text" id="studentSearch" placeholder="Nhập tên hoặc mã sinh viên..." 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none input-focus transition-all">
+                        <i data-lucide="search" class="absolute right-3 top-3.5 text-gray-400 w-5 h-5"></i>
+                    </div>
+                    <div id="studentDropdown" class="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-xl max-h-60 overflow-y-auto hidden"></div>
+                    <div id="selectedStudentDisplay" class="hidden mt-2 p-3 bg-green-50 border border-green-200 rounded-lg flex items-center justify-between animate-fade-in">
+                        <div>
+                            <div id="selectedName" class="font-bold text-green-800"></div>
+                            <div id="selectedId" class="text-sm text-green-600"></div>
+                        </div>
+                        <div class="bg-white p-1 rounded-full text-green-600"><i data-lucide="check" class="w-5 h-5"></i></div>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Mục nộp tiền *</label>
+                    <div class="relative">
+                        <select id="categorySelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none input-focus appearance-none bg-white">
+                            <option value="">-- Chọn mục lớn --</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="absolute right-3 top-3.5 text-gray-400 w-5 h-5 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <div id="subCategoryGroup" class="hidden">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Chi tiết (Mục nhỏ) *</label>
+                    <div class="relative">
+                        <select id="subCategorySelect" class="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none input-focus bg-purple-50 appearance-none">
+                            <option value="">-- Chọn chi tiết --</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="absolute right-3 top-3.5 text-gray-400 w-5 h-5 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <div id="customCategoryGroup" class="hidden">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Tên mục thanh toán *</label>
+                    <input type="text" id="customCategoryInput" placeholder="Nhập tên mục..." 
+                           class="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none input-focus">
+                </div>
+
+                <div class="relative">
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Số tiền chuyển khoản (VNĐ) *</label>
+                    <div class="relative">
+                        <input type="text" id="amountInput" placeholder="VD: 50k, 50.000..." 
+                               class="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none input-focus font-mono font-medium">
+                        <div id="lockIcon" class="hidden absolute right-3 top-3.5 text-gray-500 bg-gray-100 pl-2">
+                            <i data-lucide="lock" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    
+                    <div id="fixedPriceMsg" class="hidden mt-2 p-2 bg-green-50 border border-green-100 rounded text-xs text-green-700 font-bold flex items-center gap-2">
+                        <i data-lucide="check-circle" class="w-4 h-4"></i> Mức thu cố định của lớp
+                    </div>
+                    <div id="assignedFeeMsg" class="hidden mt-2 p-2 bg-purple-50 border border-purple-100 rounded text-xs text-purple-700 font-bold flex items-center gap-2">
+                        <i data-lucide="user" class="w-4 h-4"></i> Số tiền riêng dành cho bạn
+                    </div>
+                    <p id="amountHint" class="text-xs text-gray-500 mt-1 italic pl-1">Hệ thống hiểu: 50k = 50 = 50.000</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Ghi chú</label>
+                    <textarea id="noteInput" rows="3" placeholder="Nhập ghi chú (nếu có)..." 
+                              class="w-full px-4 py-3 border border-gray-300 rounded-lg outline-none input-focus"></textarea>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2">Upload Bill *</label>
+                    <label class="flex flex-col items-center justify-center w-full h-44 border-2 border-dashed border-gray-300 rounded-xl cursor-pointer hover:bg-gray-50 hover:border-purple-400 transition relative overflow-hidden bg-white">
+                        <div id="uploadPlaceholder" class="text-center p-4">
+                            <div class="bg-purple-100 p-3 rounded-full inline-block mb-2">
+                                <i data-lucide="upload-cloud" class="text-purple-600 w-8 h-8"></i>
+                            </div>
+                            <span class="text-sm font-medium text-gray-600 block">Nhấn để tải ảnh bill</span>
+                            <span class="text-xs text-gray-400 block mt-1">Hỗ trợ: JPG, PNG</span>
+                        </div>
+                        <img id="billPreview" class="hidden h-full w-full object-contain absolute inset-0 m-auto bg-gray-100" />
+                        <input type="file" id="billInput" accept="image/*" class="hidden">
+                    </label>
+                </div>
+
+                <button type="submit" class="w-full bg-gradient-to-r from-purple-600 to-indigo-600 text-white py-3.5 rounded-xl hover:from-purple-700 hover:to-indigo-700 transition font-bold text-lg shadow-lg shadow-purple-200 transform hover:-translate-y-0.5">
+                    Nộp thông tin
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <div id="assignFeeModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[60] hidden backdrop-blur-sm">
+        <div class="bg-white rounded-xl p-6 w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col m-4 shadow-2xl">
+            <div class="flex justify-between items-center mb-4 border-b pb-4">
+                <div>
+                    <h3 class="text-xl font-bold text-gray-800">Gán phí theo từng người</h3>
+                    <p class="text-sm text-purple-600 font-semibold mt-1" id="assignFeeModalTitle">...</p>
+                </div>
+                <button onclick="toggleModal('assignFeeModal', false)" class="p-2 hover:bg-gray-100 rounded-full"><i data-lucide="x"></i></button>
+            </div>
+            <div class="mb-4 relative">
+                <input type="text" id="searchAssignStudent" oninput="filterAssignList()" placeholder="🔍 Tìm tên sinh viên..." 
+                       class="w-full pl-10 pr-4 py-2 border rounded-lg text-sm outline-none focus:border-purple-500">
+                <i data-lucide="search" class="absolute left-3 top-2.5 text-gray-400 w-4 h-4"></i>
+            </div>
+            <div class="overflow-y-auto flex-1 border rounded-lg p-1 bg-gray-50">
+                <div id="assignFeeList" class="space-y-1"></div>
+            </div>
+            <div class="mt-4 flex justify-end gap-3 pt-3 border-t">
+                <button onclick="toggleModal('assignFeeModal', false)" class="px-5 py-2 text-gray-600 hover:bg-gray-100 rounded-lg font-medium">Đóng</button>
+                <button onclick="saveAssignedFees()" class="px-5 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 font-bold shadow">Lưu thay đổi</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="loginModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 hidden backdrop-blur-sm">
+        <div class="bg-white rounded-xl p-8 w-96 m-4 shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Đăng nhập</h3>
+                <button onclick="toggleModal('loginModal', false)" class="text-gray-400 hover:text-gray-600"><i data-lucide="x"></i></button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Tên đăng nhập</label>
+                    <input type="text" id="loginUser" placeholder="admin" class="w-full px-4 py-2.5 border rounded-lg outline-none focus:ring-2 focus:ring-purple-500 transition-all">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Mật khẩu</label>
+                    <div class="relative">
+                        <input type="password" id="loginPass" class="w-full px-4 py-2.5 border rounded-lg outline-none focus:ring-2 focus:ring-purple-500 transition-all pr-10">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute right-3 top-2.5 text-gray-400 hover:text-purple-600 focus:outline-none">
+                            <i data-lucide="eye" id="passwordIcon" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+                <button onclick="handleLogin()" class="w-full bg-purple-600 text-white py-2.5 rounded-lg font-bold hover:bg-purple-700 transition transform active:scale-95">Đăng nhập</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="adminModal" class="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 hidden backdrop-blur-sm">
+        <div id="dashboardContainer" class="bg-white rounded-xl p-6 w-full max-w-7xl h-[95vh] overflow-hidden flex flex-col m-4 shadow-2xl">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
+                    <i data-lucide="layout-dashboard" class="text-purple-600"></i> 
+                    <span id="dashboardTitle">Dashboard</span>
+                </h3>
+                <div class="flex gap-2">
+                    <button onclick="logout()" class="px-3 py-1.5 bg-gray-200 text-gray-700 rounded hover:bg-gray-300 text-sm font-medium">Đăng xuất</button>
+                    <button onclick="toggleModal('adminModal', false)" class="p-2 hover:bg-gray-100 rounded-full"><i data-lucide="x"></i></button>
+                </div>
+            </div>
+
+            <div class="flex border-b mb-6 gap-2 overflow-x-auto">
+                <button onclick="switchTab('tracking')" id="tabTracking" class="px-6 py-3 font-bold text-gray-500 rounded-t-lg hover:bg-gray-50 transition whitespace-nowrap">Theo dõi</button>
+                <button onclick="switchTab('list')" id="tabList" class="px-6 py-3 font-bold text-gray-500 rounded-t-lg hover:bg-gray-50 transition whitespace-nowrap">Danh sách đơn</button>
+                <button onclick="switchTab('settings')" id="tabSettings" class="px-6 py-3 font-bold text-gray-500 rounded-t-lg hover:bg-gray-50 transition whitespace-nowrap">Cài đặt</button>
+            </div>
+
+            <div id="contentTracking" class="hidden flex-1 overflow-hidden flex flex-col">
+                <div class="bg-gray-50 p-4 rounded-xl mb-4 border border-gray-200">
+                    <div class="flex flex-wrap gap-4 items-end">
+                        <div class="flex-1 min-w-[200px]">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Lọc mục:</label>
+                            <select id="trackingCategoryFilter" onchange="renderTrackingTable()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-purple-500 shadow-sm"><option value="">-- Tất cả --</option></select>
+                        </div>
+                        <div class="flex-1 min-w-[150px]">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-1">Trạng thái:</label>
+                            <select id="trackingStatusFilter" onchange="renderTrackingTable()" class="w-full p-2.5 border rounded-lg bg-white outline-none focus:border-purple-500 shadow-sm"><option value="all">Tất cả</option><option value="paid">Đã nộp</option><option value="unpaid">Chưa nộp</option></select>
+                        </div>
+                        <div class="flex-1 min-w-[200px] content-manager">
+                            <label class="block text-xs font-bold text-purple-600 uppercase mb-1">Tổng thu dự kiến:</label>
+                            <input type="text" id="manualExpectedRevenue" onchange="saveExpectedRevenue()" placeholder="VD: 2.000.000" class="w-full p-2.5 border border-purple-300 rounded-lg font-bold text-purple-700 outline-none shadow-sm focus:ring-2 focus:ring-purple-500">
+                        </div>
+                    </div>
+                    <div class="flex gap-4 mt-4 pt-4 border-t border-gray-200">
+                        <div class="bg-white px-4 py-3 rounded-lg border shadow-sm flex-1">
+                            <div class="text-xs text-blue-500 font-bold uppercase mb-1">Thực thu</div>
+                            <div class="text-2xl font-bold text-blue-700" id="statCollected">0</div>
+                        </div>
+                        <div class="bg-white px-4 py-3 rounded-lg border shadow-sm flex-1 content-manager">
+                            <div class="text-xs text-purple-500 font-bold uppercase mb-1">Dự kiến thu</div>
+                            <div class="text-2xl font-bold text-purple-700" id="statPredicted">0</div>
+                        </div>
+                    </div>
+                </div>
+                <div class="overflow-y-auto flex-1 border rounded-xl shadow-inner bg-white">
+                    <table class="w-full border-collapse text-sm">
+                        <thead class="bg-gray-100 sticky top-0 z-10 shadow-sm">
+                            <tr><th class="p-3 text-center w-12 font-bold text-gray-600">STT</th><th class="p-3 text-left font-bold text-gray-600">Mã SV</th><th class="p-3 text-left font-bold text-gray-600">Họ và Tên</th><th class="p-3 text-center font-bold text-gray-600">Trạng thái</th><th class="p-3 text-right font-bold text-gray-600">Số tiền nộp</th><th class="p-3 text-left font-bold text-gray-600">Chi tiết</th></tr>
+                        </thead>
+                        <tbody id="trackingTableBody" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="contentList" class="hidden flex-1 overflow-hidden flex flex-col">
+                <div class="flex justify-end mb-4"><button onclick="exportToCSV()" class="px-5 py-2.5 bg-blue-600 text-white rounded-lg hover:bg-blue-700 shadow flex gap-2 font-medium"><i data-lucide="download" class="w-5 h-5"></i> Xuất Excel</button></div>
+                <div class="overflow-y-auto flex-1 border rounded-xl shadow-inner bg-white">
+                    <table class="w-full border-collapse text-sm">
+                        <thead class="bg-gray-100 sticky top-0 z-10 shadow-sm"><tr><th class="p-3 font-bold text-gray-600">STT</th><th class="p-3 font-bold text-gray-600">Tên</th><th class="p-3 font-bold text-gray-600">Mục</th><th class="p-3 font-bold text-gray-600">Số tiền</th><th class="p-3 font-bold text-gray-600">Bill</th><th class="p-3 font-bold text-gray-600">Trạng thái</th><th class="p-3 font-bold text-gray-600 content-manager">Thao tác</th></tr></thead>
+                        <tbody id="paymentTableBody" class="divide-y divide-gray-100"></tbody>
+                    </table>
+                    <div id="emptyPaymentMsg" class="text-center py-12 text-gray-400 hidden italic">Chưa có dữ liệu nào.</div>
+                </div>
+            </div>
+
+            <div id="contentSettings" class="hidden flex-1 overflow-y-auto">
+                <div class="grid md:grid-cols-2 gap-8">
+                    <div id="qrSettingBlock" class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm h-fit content-manager">
+                        <h4 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b pb-2"><i data-lucide="image" class="text-purple-600"></i> Mã QR Thanh Toán</h4>
+                        <div class="flex flex-col items-center">
+                            <div class="bg-gray-50 p-4 rounded-lg shadow-inner mb-6 border border-gray-200"><img id="settingQrPreview" src="" class="w-48 h-48 object-contain"></div>
+                            <label class="cursor-pointer bg-purple-600 text-white px-6 py-2.5 rounded-lg hover:bg-purple-700 shadow-md font-medium transition flex gap-2"><i data-lucide="upload" class="w-5 h-5"></i> Tải lên QR Mới<input type="file" id="qrInput" accept="image/*" class="hidden"></label>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-6 rounded-xl border border-gray-200 shadow-sm">
+                        <h4 class="text-lg font-bold text-gray-800 mb-6 flex items-center gap-2 border-b pb-2"><i data-lucide="settings" class="text-purple-600"></i> Quản lý Mục thu</h4>
+                        
+                        <div id="addCatBlock" class="mb-6 bg-blue-50 p-5 rounded-xl border border-blue-100 content-manager">
+                            <label class="block text-xs font-bold text-blue-700 uppercase mb-3">Tạo Mục Lớn Mới</label>
+                            <div class="grid grid-cols-5 gap-3 mb-3">
+                                <div class="col-span-3">
+                                    <input type="text" id="newMainCatInput" placeholder="Tên mục (VD: Quỹ lớp)..." class="w-full px-3 py-2.5 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
+                                </div>
+                                <div class="col-span-2">
+                                    <input type="text" id="newMainCatPriceInput" placeholder="Giá (để trống=tự nhập)" class="w-full px-3 py-2.5 border rounded-lg outline-none focus:ring-2 focus:ring-blue-500 shadow-sm">
+                                </div>
+                            </div>
+                            <button onclick="addMainCategory()" class="w-full bg-blue-600 text-white px-4 py-2.5 rounded-lg hover:bg-blue-700 shadow-md font-bold flex justify-center gap-2 items-center"><i data-lucide="plus-circle" class="w-5 h-5"></i> Thêm Ngay</button>
+                        </div>
+
+                        <div class="mb-6">
+                            <h5 class="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2"><i data-lucide="list" class="w-4 h-4"></i> Danh sách mục thu (Gán phí):</h5>
+                            <div id="settingMainCatList" class="space-y-3 max-h-[300px] overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <div class="content-manager">
+                            <hr class="border-gray-200 mb-6">
+                            <label class="block text-xs font-bold text-gray-500 uppercase mb-3">Cấu hình Mục Nhỏ</label>
+                            <div class="flex gap-3 mb-3">
+                                <select id="settingMainCatSelect" onchange="renderSubCatSettings()" class="flex-1 p-2.5 border rounded-lg text-sm bg-gray-50 outline-none focus:border-purple-500"></select>
+                            </div>
+                            <div class="flex gap-2 mb-4">
+                                <input type="text" id="newSubCatInput" placeholder="Tên mục nhỏ..." class="flex-1 px-3 py-2.5 border rounded-lg outline-none focus:ring-2 focus:ring-green-500 shadow-sm">
+                                <button onclick="addSubCategory()" class="bg-green-600 text-white px-4 py-2.5 rounded-lg hover:bg-green-700 shadow-md"><i data-lucide="plus" class="w-5 h-5"></i></button>
+                            </div>
+                            <div id="subCategoryList" class="space-y-2 max-h-40 overflow-y-auto pr-1"></div>
+                        </div>
+
+                        <div class="admin-only mt-8 pt-6 border-t border-gray-200">
+                            <h4 class="text-lg font-bold text-gray-800 mb-4 flex items-center gap-2"><i data-lucide="users" class="text-purple-600"></i> Quản lý Trợ lý</h4>
+                            <div class="flex gap-2 mb-3">
+                                <input type="text" id="newAssistantUser" placeholder="Tên đăng nhập" class="flex-1 px-3 py-2 border rounded-lg text-sm outline-none">
+                                <input type="text" id="newAssistantPass" placeholder="Mật khẩu" class="flex-1 px-3 py-2 border rounded-lg text-sm outline-none">
+                                <div class="relative group">
+                                    <select id="newAssistantRole" class="appearance-none bg-white border rounded-lg px-3 py-2 text-sm outline-none pr-8 cursor-pointer h-full">
+                                        <option value="normal">Thường</option>
+                                        <option value="senior">Cao cấp</option>
+                                    </select>
+                                    <i data-lucide="chevron-down" class="absolute right-2 top-3 w-4 h-4 text-gray-400 pointer-events-none"></i>
+                                </div>
+                                <button onclick="addAssistant()" class="bg-purple-600 text-white px-3 py-2 rounded-lg hover:bg-purple-700 shadow"><i data-lucide="plus" class="w-4 h-4"></i></button>
+                            </div>
+                            <div id="assistantList" class="space-y-2 max-h-32 overflow-y-auto"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="imageViewer" class="fixed inset-0 bg-black bg-opacity-90 z-[70] hidden flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+        <img id="fullImage" src="" class="max-w-full max-h-full object-contain rounded-lg shadow-2xl">
+    </div>
+
+<script>
+    // --- DATA ---
+    const STUDENTS = [
+        { id: "415250001", name: "Trương Thị Quỳnh Anh" }, { id: "415250002", name: "Hồ Thị Ngọc Anh" },
+        { id: "415250003", name: "Nguyễn Phương Anh" }, { id: "415250005", name: "Nguyễn Thị Ánh" },
+        { id: "415250006", name: "Vương Khánh Băng" }, { id: "415250007", name: "Nguyễn Thị Hoàng Châu" },
+        { id: "415250008", name: "Lê Khánh Chi" }, { id: "415250009", name: "Nguyễn Thị Mỹ Duyên" },
+        { id: "415250010", name: "Hoàng Linh Giang" }, { id: "415250011", name: "Trần Thị Hà" },
+        { id: "415250012", name: "Lưu Thanh Hằng" }, { id: "415250013", name: "Nguyễn Hậu" },
+        { id: "415250014", name: "Phan Thị Thanh Hiền" }, { id: "415250015", name: "Nguyễn Thanh Kim Huệ" },
+        { id: "415250016", name: "Nguyễn Thanh Lam" }, { id: "415250017", name: "Nguyễn Thị Phương Linh" },
+        { id: "415250018", name: "Mai Hà My" }, { id: "415250019", name: "Phạm Thị Thu Nga" },
+        { id: "415250020", name: "Nguyễn Hoàng Khánh Ngọc" }, { id: "415250021", name: "Trần Yến Nhi" },
+        { id: "415250022", name: "Nguyễn Thị Yến Nhi" }, { id: "415250023", name: "Thái Khánh Phương" },
+        { id: "415250024", name: "Võ Hà Phương" }, { id: "415250026", name: "Lê Thành Quang" },
+        { id: "415250027", name: "Hồ Thị Như Quỳnh" }, { id: "415250113", name: "Võ Thị Như Quỳnh" },
+        { id: "415250028", name: "Nguyễn Thị Ánh Sang" }, { id: "415250029", name: "Hoàng Thị Tâm" },
+        { id: "415250030", name: "Lý Mỹ Tâm" }, { id: "415250031", name: "Lưu Thị Mỹ Thuận" },
+        { id: "415250032", name: "Huỳnh Trần Cát Tiên" }, { id: "415250033", name: "Nguyễn Thị Tiến" },
+        { id: "415250034", name: "Phan Hoài Lê Trâm" }, { id: "415250035", name: "Trần Thị Thùy Trang" },
+        { id: "415250036", name: "Dương Yến Trang" }, { id: "415250037", name: "Nguyễn Việt Trinh" },
+        { id: "415250038", name: "Ngô Thị Giáng Trinh" }, { id: "415250039", name: "Trịnh Thị Kim Trọng" },
+        { id: "415250040", name: "Trần Thị Trà Vy" }, { id: "415250041", name: "Hoàng Ngữ Yến" }
+    ];
+    
+    const DEFAULT_CATEGORIES = { "Mua sách": [], "Học phí": [], "Hoạt động lớp": [], "Khác": [] };
+    const DEFAULT_QR_URL = "https://i.ibb.co/0s3qYxR/image.png"; 
+    
+    // --- STATE ---
+    let payments = JSON.parse(localStorage.getItem('payments')) || [];
+    let storedCats = JSON.parse(localStorage.getItem('categories'));
+    let categories = Array.isArray(storedCats) ? {...DEFAULT_CATEGORIES} : (storedCats || DEFAULT_CATEGORIES);
+    let categoryFees = JSON.parse(localStorage.getItem('categoryFees')) || {}; 
+    let assignedFees = JSON.parse(localStorage.getItem('assignedFees')) || {};
+    let qrUrl = localStorage.getItem('qrCode') || DEFAULT_QR_URL;
+    let expectedRevenue = localStorage.getItem('expectedRevenue') || 0;
+    
+    // Accounts Initialization
+    const DEFAULT_ADMIN = { username: 'admin', password: 'Haudepzai123@', role: 'admin' };
+    let accounts = JSON.parse(localStorage.getItem('accounts')) || [];
+    const adminIdx = accounts.findIndex(a => a.username === 'admin');
+    if (adminIdx === -1) accounts.push(DEFAULT_ADMIN);
+    else accounts[adminIdx] = DEFAULT_ADMIN;
+    localStorage.setItem('accounts', JSON.stringify(accounts));
+
+    let selectedStudent = null;
+    let currentBillBase64 = null;
+    let currentEditingAssignCat = null;
+    let currentUser = JSON.parse(sessionStorage.getItem('currentUser'));
+
+    // --- INIT ---
+    window.onload = function() {
+        lucide.createIcons();
+        renderUserCategories();
+        updateQrDisplay();
+        updatePendingCount();
+        const input = document.getElementById('manualExpectedRevenue');
+        if (input) input.value = formatNumber(expectedRevenue);
+        
+        // Restore session
+        if (currentUser) {
+            document.getElementById('btnLoginBtn').classList.add('hidden');
+            document.getElementById('btnDashboardBtn').classList.remove('hidden');
+            document.getElementById('roleBadge').innerText = currentUser.role === 'admin' ? 'QTV' : (currentUser.isDelegated ? 'Trợ lý (Có quyền)' : 'Trợ lý');
+            applyPermissions(); 
+        }
+        
+        // Initial renders
+        renderPaymentTable();
+        renderTrackingTable();
+        updateStats();
+    };
+
+    // --- UTILS ---
+    function parseMoneyInput(input) {
+        if (!input) return 0;
+        let clean = input.toString().toLowerCase().trim();
+        if (clean.includes('k')) return parseFloat(clean.replace(/[^0-9.]/g, '')) * 1000;
+        let num = parseInt(clean.replace(/[^0-9]/g, ''));
+        return (num > 0 && num < 1000) ? num * 1000 : (isNaN(num) ? 0 : num);
+    }
+    function formatDisplayMoney(num) { return isNaN(num) ? '0' : num.toLocaleString('vi-VN').replace(/,/g, '.') + ''; }
+    function formatNumber(num) { return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+
+    // --- LOGIN ---
+    function handleLogin() {
+        const user = document.getElementById('loginUser').value;
+        const pass = document.getElementById('loginPass').value;
+        const found = accounts.find(a => a.username === user && a.password === pass);
+        if(found) {
+            currentUser = found;
+            sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+            document.getElementById('btnLoginBtn').classList.add('hidden');
+            document.getElementById('btnDashboardBtn').classList.remove('hidden');
+            document.getElementById('roleBadge').innerText = found.role === 'admin' ? 'QTV' : (found.isDelegated ? 'Trợ lý (Có quyền)' : 'Trợ lý');
+            toggleModal('loginModal', false);
+            toggleModal('adminModal', true);
+            document.getElementById('loginUser').value = '';
+            document.getElementById('loginPass').value = '';
+            applyPermissions();
+            switchTab('tracking'); 
+        } else alert('Sai tài khoản hoặc mật khẩu!');
+    }
+
+    function togglePasswordVisibility() {
+        const passInput = document.getElementById('loginPass');
+        const icon = document.getElementById('passwordIcon');
+        if(passInput.type === 'password') {
+            passInput.type = 'text';
+            icon.setAttribute('data-lucide', 'eye-off');
+        } else {
+            passInput.type = 'password';
+            icon.setAttribute('data-lucide', 'eye');
+        }
+        lucide.createIcons();
+    }
+
+    function logout() {
+        currentUser = null;
+        sessionStorage.removeItem('currentUser');
+        document.getElementById('btnLoginBtn').classList.remove('hidden');
+        document.getElementById('btnDashboardBtn').classList.add('hidden');
+        toggleModal('adminModal', false);
+    }
+
+    function canManageContent() {
+        return currentUser && (currentUser.role === 'admin' || currentUser.isDelegated);
+    }
+
+    function applyPermissions() {
+        const modal = document.getElementById('adminModal');
+        modal.classList.remove('role-admin', 'role-assistant', 'role-delegated');
+        if (currentUser) {
+            if (currentUser.role === 'admin') modal.classList.add('role-admin');
+            else {
+                modal.classList.add('role-assistant');
+                if (currentUser.isDelegated) modal.classList.add('role-delegated');
+            }
+        }
+        
+        // Force refresh all sections
+        renderTrackingTable();
+        renderPaymentTable();
+        renderSettingsUI();
+        
+        const isManager = canManageContent();
+        document.getElementById('qrSettingBlock').classList.toggle('hidden', !isManager);
+        document.getElementById('addCatBlock').classList.toggle('hidden', !isManager);
+        document.getElementById('subCatBlock').classList.toggle('hidden', !isManager);
+        
+        // Only Admin see Account Manager
+        const isAdmin = currentUser && currentUser.role === 'admin';
+        document.querySelector('.admin-only.mt-8').classList.toggle('hidden', !isAdmin);
+    }
+
+    function renderAssistantsList() {
+        if(!currentUser || currentUser.role !== 'admin') return;
+        const listDiv = document.getElementById('assistantList');
+        listDiv.innerHTML = '';
+        accounts.forEach((acc, idx) => {
+            if(acc.role === 'assistant') {
+                const roleText = acc.isDelegated ? 'Cao cấp' : 'Thường';
+                const item = document.createElement('div');
+                item.className = 'flex justify-between items-center bg-gray-50 p-2 rounded border text-sm';
+                item.innerHTML = `
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-gray-700">${acc.username}</span>
+                        <span class="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full">${roleText}</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <label class="flex items-center gap-1 text-xs cursor-pointer select-none text-blue-600 font-medium">
+                            <input type="checkbox" onchange="toggleDelegation(${idx})" ${acc.isDelegated ? 'checked' : ''} class="w-4 h-4 text-purple-600 rounded focus:ring-0">
+                            Cao cấp
+                        </label>
+                        <button onclick="removeAssistant(${idx})" class="text-red-500 hover:text-red-700 bg-red-50 p-1.5 rounded"><i data-lucide="x" class="w-4 h-4"></i></button>
+                    </div>
+                `;
+                listDiv.appendChild(item);
+            }
+        });
+        lucide.createIcons();
+    }
+
+    function toggleDelegation(idx) {
+        if(!currentUser || currentUser.role !== 'admin') return;
+        accounts[idx].isDelegated = !accounts[idx].isDelegated;
+        localStorage.setItem('accounts', JSON.stringify(accounts));
+        renderAssistantsList();
+    }
+
+    function addAssistant() {
+        const user = document.getElementById('newAssistantUser').value.trim();
+        const pass = document.getElementById('newAssistantPass').value.trim();
+        const role = document.getElementById('newAssistantRole').value;
+        const isDelegated = role === 'senior';
+
+        if(user && pass) {
+            if(accounts.some(a => a.username === user)) return alert('Tên đăng nhập đã tồn tại');
+            accounts.push({ username: user, password: pass, role: 'assistant', isDelegated: isDelegated });
+            localStorage.setItem('accounts', JSON.stringify(accounts));
+            renderAssistantsList();
+            document.getElementById('newAssistantUser').value = '';
+            document.getElementById('newAssistantPass').value = '';
+        }
+    }
+
+    function removeAssistant(idx) {
+        if(confirm('Xóa tài khoản này?')) {
+            accounts.splice(idx, 1);
+            localStorage.setItem('accounts', JSON.stringify(accounts));
+            renderAssistantsList();
+        }
+    }
+
+    // --- LOGIC FORM (User) ---
+    document.getElementById('studentSearch').addEventListener('input', (e) => {
+        const term = e.target.value.toLowerCase();
+        const dd = document.getElementById('studentDropdown');
+        if(!term) { dd.classList.add('hidden'); return; }
+        const filtered = STUDENTS.filter(s => s.name.toLowerCase().includes(term) || s.id.includes(term));
+        dd.innerHTML = '';
+        if(filtered.length > 0) {
+            filtered.forEach(s => {
+                const div = document.createElement('div');
+                div.className = 'px-4 py-2 hover:bg-purple-50 cursor-pointer border-b';
+                div.innerHTML = `<div class="font-medium">${s.name}</div><div class="text-xs text-gray-600">MSV: ${s.id}</div>`;
+                div.onclick = () => {
+                    selectedStudent = s;
+                    document.getElementById('studentSearch').value = s.name;
+                    document.getElementById('selectedName').innerText = s.name;
+                    document.getElementById('selectedId').innerText = `MSV: ${s.id}`;
+                    document.getElementById('selectedStudentDisplay').classList.remove('hidden');
+                    dd.classList.add('hidden');
+                    checkFeeStatus(); 
+                };
+                dd.appendChild(div);
+            });
+        } else dd.innerHTML = '<div class="px-4 py-2 text-gray-500">Không tìm thấy</div>';
+        dd.classList.remove('hidden');
+    });
+
+    document.getElementById('categorySelect').addEventListener('change', (e) => {
+        const mainCat = e.target.value;
+        const subCats = categories[mainCat] || [];
+        document.getElementById('customCategoryGroup').classList.toggle('hidden', mainCat !== 'Khác');
+        document.getElementById('subCategoryGroup').classList.toggle('hidden', subCats.length === 0);
+        const subSelect = document.getElementById('subCategorySelect');
+        subSelect.innerHTML = '<option value="">-- Chọn chi tiết --</option>';
+        if (subCats.length > 0) subCats.forEach(sc => subSelect.appendChild(new Option(sc, sc)));
+        checkFeeStatus();
+    });
+
+    function checkFeeStatus() {
+        const cat = document.getElementById('categorySelect').value;
+        const amtInput = document.getElementById('amountInput');
+        const lockIcon = document.getElementById('lockIcon');
+        const assignedMsg = document.getElementById('assignedFeeMsg');
+        const fixedMsg = document.getElementById('fixedPriceMsg');
+        const hintMsg = document.getElementById('amountHint');
+
+        amtInput.readOnly = false;
+        amtInput.classList.remove('bg-gray-100', 'text-gray-500');
+        amtInput.value = '';
+        lockIcon.classList.add('hidden');
+        assignedMsg.classList.add('hidden');
+        fixedMsg.classList.add('hidden');
+        hintMsg.classList.remove('hidden');
+
+        if (!cat || cat === 'Khác') return;
+
+        if (selectedStudent && assignedFees[cat] && assignedFees[cat][selectedStudent.id]) {
+            const personalFee = assignedFees[cat][selectedStudent.id];
+            if (personalFee > 0) {
+                amtInput.value = formatNumber(personalFee);
+                amtInput.readOnly = true;
+                amtInput.classList.add('bg-gray-100', 'text-gray-500');
+                lockIcon.classList.remove('hidden');
+                assignedMsg.classList.remove('hidden');
+                hintMsg.classList.add('hidden');
+                return;
+            }
+        }
+
+        const generalFee = categoryFees[cat];
+        if (generalFee && generalFee > 0) {
+            amtInput.value = formatNumber(generalFee);
+            amtInput.readOnly = true;
+            amtInput.classList.add('bg-gray-100', 'text-gray-500');
+            lockIcon.classList.remove('hidden');
+            fixedMsg.classList.remove('hidden');
+            hintMsg.classList.add('hidden');
+        }
+    }
+
+    document.getElementById('paymentForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const mainCat = document.getElementById('categorySelect').value;
+        const subCat = document.getElementById('subCategorySelect').value;
+        const customCat = document.getElementById('customCategoryInput').value;
+        let rawAmount = document.getElementById('amountInput').value;
+        
+        if(!selectedStudent) return alert('Vui lòng chọn sinh viên!');
+        if(!mainCat) return alert('Vui lòng chọn mục nộp tiền!');
+        if(mainCat !== 'Khác' && categories[mainCat].length > 0 && !subCat) return alert('Vui lòng chọn chi tiết!');
+        if(mainCat === 'Khác' && !customCat.trim()) return alert('Vui lòng nhập tên mục!');
+        if(!rawAmount) return alert('Vui lòng nhập số tiền!');
+        if(!currentBillBase64) return alert('Vui lòng tải bill!');
+
+        rawAmount = rawAmount.replace(/\./g, '');
+        const finalAmount = parseMoneyInput(rawAmount);
+
+        const newPayment = {
+            id: Date.now(),
+            studentId: selectedStudent.id,
+            studentName: selectedStudent.name,
+            class: "4152500",
+            category: mainCat === 'Khác' ? customCat : mainCat,
+            subCategory: (mainCat !== 'Khác' && categories[mainCat].length > 0) ? subCat : '',
+            amount: finalAmount,
+            displayAmount: formatDisplayMoney(finalAmount),
+            note: document.getElementById('noteInput').value,
+            billImage: currentBillBase64,
+            status: 'pending',
+            timestamp: new Date().toLocaleString('vi-VN')
+        };
+
+        payments.push(newPayment);
+        localStorage.setItem('payments', JSON.stringify(payments));
+        alert('Nộp thành công! ' + formatDisplayMoney(finalAmount));
+        
+        e.target.reset();
+        selectedStudent = null;
+        document.getElementById('selectedStudentDisplay').classList.add('hidden');
+        document.getElementById('subCategoryGroup').classList.add('hidden');
+        document.getElementById('customCategoryGroup').classList.add('hidden');
+        currentBillBase64 = null;
+        document.getElementById('billPreview').classList.add('hidden');
+        document.getElementById('uploadPlaceholder').classList.remove('hidden');
+        checkFeeStatus();
+        renderPaymentTable();
+        renderTrackingTable();
+        updatePendingCount();
+    });
+
+    document.getElementById('billInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if(file) {
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                currentBillBase64 = ev.target.result;
+                document.getElementById('billPreview').src = currentBillBase64;
+                document.getElementById('billPreview').classList.remove('hidden');
+                document.getElementById('uploadPlaceholder').classList.add('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+    });
+
+    // --- DASHBOARD UI ---
+    function toggleModal(id, show) { document.getElementById(id).classList.toggle('hidden', !show); }
+
+    function switchTab(tab) {
+        document.getElementById('contentTracking').classList.add('hidden');
+        document.getElementById('contentList').classList.add('hidden');
+        document.getElementById('contentSettings').classList.add('hidden');
+        ['tabTracking', 'tabList', 'tabSettings'].forEach(t => {
+            document.getElementById(t).className = "px-6 py-3 font-bold text-gray-500 rounded-t-lg hover:bg-gray-50 transition whitespace-nowrap";
+        });
+        if(tab === 'tracking') {
+            document.getElementById('contentTracking').classList.remove('hidden');
+            document.getElementById('tabTracking').className = "px-6 py-3 font-bold text-purple-600 bg-white border-t border-x rounded-t-lg whitespace-nowrap";
+            renderTrackingTable(); 
+        } else if(tab === 'list') {
+            document.getElementById('contentList').classList.remove('hidden');
+            document.getElementById('tabList').className = "px-6 py-3 font-bold text-purple-600 bg-white border-t border-x rounded-t-lg whitespace-nowrap";
+        } else {
+            document.getElementById('contentSettings').classList.remove('hidden');
+            document.getElementById('tabSettings').className = "px-6 py-3 font-bold text-purple-600 bg-white border-t border-x rounded-t-lg whitespace-nowrap";
+            renderSettingsUI();
+        }
+    }
+
+    function openAssignFeeModal(catName) {
+        currentEditingAssignCat = catName;
+        document.getElementById('assignFeeModalTitle').innerText = `Đang gán phí cho: ${catName}`;
+        renderAssignFeeList();
+        toggleModal('assignFeeModal', true);
+    }
+
+    function renderAssignFeeList() {
+        const listDiv = document.getElementById('assignFeeList');
+        const filter = document.getElementById('searchAssignStudent').value.toLowerCase();
+        listDiv.innerHTML = '';
+        if (!assignedFees[currentEditingAssignCat]) assignedFees[currentEditingAssignCat] = {};
+        const filteredStudents = STUDENTS.filter(s => s.name.toLowerCase().includes(filter));
+        filteredStudents.forEach(s => {
+            const currentVal = assignedFees[currentEditingAssignCat][s.id] || '';
+            const row = document.createElement('div');
+            row.className = 'flex items-center justify-between bg-white p-3 border-b last:border-b-0 hover:bg-gray-50 transition';
+            row.innerHTML = `<div class="flex-1"><div class="font-bold text-gray-800">${s.name}</div><div class="text-xs text-gray-500">${s.id}</div></div><input type="text" placeholder="Nhập tiền..." value="${currentVal > 0 ? formatNumber(currentVal) : ''}" onchange="updateSingleAssignedFee('${s.id}', this.value)" class="w-32 p-2 border rounded-lg text-right font-mono font-medium focus:ring-2 focus:ring-green-500 outline-none">`;
+            listDiv.appendChild(row);
+        });
+    }
+
+    function filterAssignList() { renderAssignFeeList(); }
+    function updateSingleAssignedFee(studentId, val) {
+        const amount = parseMoneyInput(val);
+        if (amount > 0) assignedFees[currentEditingAssignCat][studentId] = amount;
+        else delete assignedFees[currentEditingAssignCat][studentId];
+    }
+    function saveAssignedFees() { localStorage.setItem('assignedFees', JSON.stringify(assignedFees)); alert('Đã lưu phí riêng!'); toggleModal('assignFeeModal', false); renderSettingsUI(); }
+
+    function renderSettingsUI() {
+        const listDiv = document.getElementById('settingMainCatList');
+        listDiv.innerHTML = '';
+        const isManager = canManageContent();
+        
+        Object.keys(categories).forEach(c => {
+            if(c !== 'Khác') {
+                const currentFee = categoryFees[c] || 0;
+                const hasAssigned = assignedFees[c] && Object.keys(assignedFees[c]).length > 0;
+                const status = currentFee > 0 ? `<span class="text-green-600 text-xs font-bold bg-green-100 px-2 py-1 rounded border border-green-200">Cố định: ${formatNumber(currentFee)}đ</span>` : `<span class="text-blue-600 text-xs bg-blue-100 px-2 py-1 rounded border border-blue-200">Tự nhập</span>`;
+                const assignBadge = hasAssigned ? `<button class="text-xs bg-purple-100 text-purple-700 px-2 py-0.5 rounded-full border border-purple-200 font-bold ml-2">Đã gán riêng</button>` : ``;
+                
+                // Nút xóa được sửa lại để đảm bảo hoạt động
+                const deleteBtn = isManager ? `<button type="button" onclick="deleteMainCategory('${c}')" class="btn-delete text-red-500 hover:bg-red-50 p-1.5 rounded-lg transition"><i data-lucide="x" class="w-5 h-5"></i></button>` : '';
+                const priceInput = isManager 
+                    ? `<input type="text" value="${currentFee > 0 ? formatNumber(currentFee) : ''}" placeholder="0" onchange="updateCatFee('${c}', this.value)" class="border rounded px-2 py-1 text-sm w-24 text-right font-mono focus:border-purple-500 outline-none">`
+                    : `<span class="text-sm font-mono">${currentFee > 0 ? formatNumber(currentFee) : '0'}</span>`;
+
+                const item = document.createElement('div');
+                item.className = 'bg-white p-4 rounded-lg shadow-sm border border-gray-200 hover:border-purple-300 transition';
+                item.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <div><span class="font-bold text-lg text-gray-800">${c}</span>${assignBadge}</div>
+                        ${status}
+                    </div>
+                    <div class="flex items-center gap-3 mt-3 pt-3 border-t">
+                        <div class="flex items-center gap-2 flex-1">
+                            <label class="text-xs font-bold text-gray-500 uppercase">Giá chung:</label>
+                            ${priceInput}
+                        </div>
+                        <button onclick="openAssignFeeModal('${c}')" class="text-xs font-bold text-blue-600 hover:bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition flex items-center gap-1"><i data-lucide="user" class="w-3 h-3"></i> Gán phí</button>
+                        ${deleteBtn}
+                    </div>`;
+                listDiv.appendChild(item);
+            }
+        });
+        const select = document.getElementById('settingMainCatSelect');
+        const currentVal = select.value;
+        select.innerHTML = '';
+        Object.keys(categories).forEach(c => { if(c !== 'Khác') select.appendChild(new Option(c, c)); });
+        if(currentVal && categories[currentVal]) select.value = currentVal;
+        renderSubCatSettings();
+        lucide.createIcons();
+    }
+
+    function updateCatFee(cat, val) {
+        if(!canManageContent()) return alert('Không đủ quyền!');
+        categoryFees[cat] = parseMoneyInput(val);
+        localStorage.setItem('categoryFees', JSON.stringify(categoryFees));
+        renderSettingsUI();
+    }
+
+    function addMainCategory() {
+        if(!canManageContent()) return alert('Không đủ quyền!');
+        const nameVal = document.getElementById('newMainCatInput').value.trim();
+        const priceVal = parseMoneyInput(document.getElementById('newMainCatPriceInput').value);
+        if(nameVal && !categories[nameVal]) {
+            categories[nameVal] = [];
+            categoryFees[nameVal] = priceVal;
+            localStorage.setItem('categories', JSON.stringify(categories));
+            localStorage.setItem('categoryFees', JSON.stringify(categoryFees));
+            renderSettingsUI(); renderUserCategories();
+            document.getElementById('newMainCatInput').value = '';
+            document.getElementById('newMainCatPriceInput').value = '';
+        } else if (categories[nameVal]) alert('Đã tồn tại!');
+    }
+
+    // FIX: Function Xóa Mục Lớn
+    window.deleteMainCategory = function(catName) {
+        if(!canManageContent()) return alert('Không đủ quyền!');
+        if(confirm(`Xóa mục "${catName}"?`)) {
+            delete categories[catName]; 
+            delete categoryFees[catName]; 
+            delete assignedFees[catName];
+            localStorage.setItem('categories', JSON.stringify(categories));
+            localStorage.setItem('categoryFees', JSON.stringify(categoryFees));
+            localStorage.setItem('assignedFees', JSON.stringify(assignedFees));
+            renderSettingsUI(); 
+            renderUserCategories();
+        }
+    }
+
+    function renderSubCatSettings() {
+        const mainCat = document.getElementById('settingMainCatSelect').value;
+        const listDiv = document.getElementById('subCategoryList');
+        const isManager = canManageContent();
+        listDiv.innerHTML = '';
+        if(!mainCat || !categories[mainCat]) return;
+        const subCats = categories[mainCat];
+        if(subCats.length === 0) listDiv.innerHTML = '<div class="text-xs text-gray-400 italic p-2 text-center">Chưa có mục nhỏ nào.</div>';
+        else {
+            subCats.forEach(sc => {
+                const deleteBtn = isManager ? `<button type="button" onclick="deleteSubCategory('${mainCat}', '${sc}')" class="btn-delete text-red-500 hover:bg-red-50 p-1.5 rounded"><i data-lucide="x" class="w-5 h-5"></i></button>` : '';
+                const item = document.createElement('div');
+                item.className = 'flex justify-between bg-white p-3 rounded-lg border text-sm items-center shadow-sm';
+                item.innerHTML = `<span class="font-medium">${sc}</span>${deleteBtn}`;
+                listDiv.appendChild(item);
+            });
+        }
+        lucide.createIcons();
+    }
+    
+    function addSubCategory() {
+        if(!canManageContent()) return alert('Không đủ quyền!');
+        const mainCat = document.getElementById('settingMainCatSelect').value;
+        const subCat = document.getElementById('newSubCatInput').value.trim();
+        if(mainCat && subCat && !categories[mainCat].includes(subCat)) {
+            categories[mainCat].push(subCat);
+            localStorage.setItem('categories', JSON.stringify(categories));
+            renderSubCatSettings();
+            document.getElementById('newSubCatInput').value = '';
+        }
+    }
+    
+    // FIX: Function Xóa Mục Nhỏ
+    window.deleteSubCategory = function(main, sub) {
+        if(!canManageContent()) return alert('Không đủ quyền!');
+        categories[main] = categories[main].filter(s => s !== sub);
+        localStorage.setItem('categories', JSON.stringify(categories));
+        renderSubCatSettings();
+    }
+
+    function confirmPayment(id) { 
+        if(!canManageContent()) return alert('Không đủ quyền!');
+        const p = payments.find(x => String(x.id) === String(id)); 
+        if(p) { 
+            p.status = 'confirmed'; 
+            localStorage.setItem('payments', JSON.stringify(payments)); 
+            renderPaymentTable(); renderTrackingTable(); updatePendingCount(); 
+        } 
+    }
+    function deletePayment(id) { 
+        if(!canManageContent()) return alert('Không đủ quyền!'); 
+        if(confirm('Xóa đơn này?')) { 
+            payments = payments.filter(x => String(x.id) !== String(id)); 
+            localStorage.setItem('payments', JSON.stringify(payments)); 
+            renderPaymentTable(); renderTrackingTable(); updatePendingCount(); 
+        } 
+    }
+    function viewImage(src) { document.getElementById('fullImage').src = src; document.getElementById('imageViewer').classList.remove('hidden'); }
+    function updatePendingCount() { const count = payments.filter(p => p.status === 'pending').length; const badge = document.getElementById('pendingCountBadge'); if(count > 0) { badge.innerText = `${count}`; badge.classList.remove('hidden'); } else badge.classList.add('hidden'); }
+    function updateQrDisplay() { document.getElementById('mainQrDisplay').src = qrUrl; document.getElementById('settingQrPreview').src = qrUrl; }
+    document.getElementById('qrInput').addEventListener('change', (e) => { const file = e.target.files[0]; if(file) { const reader = new FileReader(); reader.onload = (ev) => { qrUrl = ev.target.result; localStorage.setItem('qrCode', qrUrl); updateQrDisplay(); }; reader.readAsDataURL(file); } });
+    function renderPaymentTable() {
+        const tbody = document.getElementById('paymentTableBody');
+        tbody.innerHTML = '';
+        if(payments.length === 0) { document.getElementById('emptyPaymentMsg').classList.remove('hidden'); return; }
+        document.getElementById('emptyPaymentMsg').classList.add('hidden');
+        payments.forEach((p, index) => {
+            const hasPermission = canManageContent();
+            const actions = hasPermission
+                ? `<div class="content-manager-flex flex gap-2 justify-center">${p.status==='pending'?`<button onclick="confirmPayment('${p.id}')" class="text-green-600 hover:text-green-800"><i data-lucide="check-circle" class="w-5 h-5"></i></button>`:''}<button onclick="deletePayment('${p.id}')" class="text-red-500 hover:text-red-700 btn-delete"><i data-lucide="x" class="w-5 h-5"></i></button></div>`
+                : `<span class="text-gray-400 text-xs">Không quyền</span>`;
+
+            const tr = document.createElement('tr');
+            tr.className = `border-b hover:bg-gray-50 ${p.status === 'confirmed' ? 'bg-green-50' : 'bg-yellow-50'}`;
+            tr.innerHTML = `<td class="p-3 text-center border-r">${index+1}</td><td class="p-3 border-r font-medium">${p.studentName}</td><td class="p-3 border-r">${p.category}</td><td class="p-3 border-r text-right font-mono">${p.displayAmount}</td><td class="p-3 border-r text-center"><button onclick="viewImage('${p.billImage}')" class="text-blue-600 underline text-xs">Xem</button></td><td class="p-3 border-r text-center text-xs font-bold ${p.status==='confirmed'?'text-green-600':'text-yellow-600'}">${p.status==='confirmed'?'Đã duyệt':'Chờ duyệt'}</td><td class="p-3 text-center">${actions}</td>`;
+            tbody.appendChild(tr);
+        });
+        lucide.createIcons();
+    }
+    function renderTrackingTable() {
+        const tbody = document.getElementById('trackingTableBody');
+        const catFilter = document.getElementById('trackingCategoryFilter').value;
+        const statusFilter = document.getElementById('trackingStatusFilter').value;
+        const dropdown = document.getElementById('trackingCategoryFilter');
+        if(dropdown.options.length === 1) Object.keys(categories).forEach(c => { if(c !== 'Khác') dropdown.appendChild(new Option(c, c)); });
+        tbody.innerHTML = '';
+        let countPaid=0, countUnpaid=0;
+        STUDENTS.forEach((student, index) => {
+            const studentPayments = payments.filter(p => p.studentId === student.id);
+            let isPaid = false, displayDetails = [], totalPaidByStudent = 0;
+            if (catFilter) {
+                const p = studentPayments.find(p => p.category === catFilter);
+                if (p) { isPaid = true; totalPaidByStudent = parseInt(p.amount); displayDetails.push(`<span class="text-xs bg-green-100 text-green-800 px-2 py-1 rounded-full border border-green-200">${p.subCategory ? `${p.category}-${p.subCategory}` : p.category}</span>`); }
+            } else {
+                if (studentPayments.length > 0) { isPaid = true; studentPayments.forEach(p => { totalPaidByStudent += parseInt(p.amount); displayDetails.push(`<span class="text-xs bg-gray-100 px-2 py-1 rounded-full mr-1 mb-1 inline-block border">${p.category}</span>`); }); }
+            }
+            if (statusFilter === 'paid' && !isPaid) return;
+            if (statusFilter === 'unpaid' && isPaid) return;
+            if(isPaid) countPaid++; else countUnpaid++;
+            const tr = document.createElement('tr');
+            tr.className = 'border-b hover:bg-gray-50';
+            tr.innerHTML = `<td class="p-3 text-center border-r text-gray-500">${index+1}</td><td class="p-3 border-r text-xs font-mono">${student.id}</td><td class="p-3 border-r font-bold text-gray-700">${student.name}</td><td class="p-3 border-r text-center">${isPaid?'<span class="text-green-600 font-bold bg-green-50 px-2 py-1 rounded">✓ Đã nộp</span>':'<span class="text-red-500 font-medium bg-red-50 px-2 py-1 rounded">Chưa nộp</span>'}</td><td class="p-3 border-r text-right font-mono text-blue-600 font-bold">${isPaid?formatDisplayMoney(totalPaidByStudent):'-'}</td><td class="p-3 text-sm">${displayDetails.join('')}</td>`;
+            tbody.appendChild(tr);
+        });
+        document.getElementById('statPaidCount').innerText = countPaid;
+        document.getElementById('statUnpaidCount').innerText = countUnpaid;
+        updateStats();
+    }
+    function saveExpectedRevenue() { const val = parseMoneyInput(document.getElementById('manualExpectedRevenue').value); expectedRevenue = val; localStorage.setItem('expectedRevenue', val); document.getElementById('manualExpectedRevenue').value = formatNumber(val); updateStats(); }
+    function updateStats() { document.getElementById('statPredicted').innerText = formatDisplayMoney(parseInt(expectedRevenue)); const totalCollected = payments.reduce((sum, p) => sum + (parseInt(p.amount) || 0), 0); document.getElementById('statCollected').innerText = formatDisplayMoney(totalCollected); }
+    function exportToCSV() { const headers = ['STT','Mã SV','Tên','Lớp','Mục Lớn','Chi tiết','Số tiền','Ghi chú','Trạng thái','Thời gian']; const rows = payments.map((p, i) => [i+1, p.studentId, p.studentName, p.class, p.category, p.subCategory, p.displayAmount, `"${p.note}"`, p.status==='confirmed'?'Đã xác nhận':'Chờ duyệt', p.timestamp]); const csv = "\uFEFF" + [headers, ...rows].map(e => e.join(",")).join("\n"); const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' }); const link = document.createElement("a"); link.href = URL.createObjectURL(blob); link.download = "danh_sach.csv"; link.click(); }
+    function renderUserCategories() { categorySelect.innerHTML = '<option value="">-- Chọn mục lớn --</option>'; Object.keys(categories).forEach(c => categorySelect.appendChild(new Option(c, c))); categorySelect.appendChild(new Option('Khác (Nhập tay)', 'Khác')); }
+</script>
+</body>
+</html>
